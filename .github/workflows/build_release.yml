@@ -100,4 +100,4 @@ jobs:
           target_commitish: ${{ inputs.ref }}
           draft: true
           files: XMorphClock.${{ steps.version.outputs.tag }}.apk
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: true 
