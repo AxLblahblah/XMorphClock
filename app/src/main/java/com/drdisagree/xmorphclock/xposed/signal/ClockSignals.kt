@@ -38,12 +38,13 @@ object ClockSignals {
     fun isLargeClock(): Boolean? = largeClockProviders.firstNotNullOfOrNull { it() }
 
     fun updateProgress(aod: Float, sleep: Float, asleep: Boolean, ambient: Boolean = false) {
-        isAsleep = asleep
-        val ambientChanged = isAmbient != ambient
-        isAmbient = ambient
-        if (aodProgress == aod && sleepProgress == sleep && !ambientChanged) return
-        aodProgress = aod
-        sleepProgress = sleep
+        // AOD is removed. Keep the clock on its normal look and skip the AOD/wake animations.
+        val ambientChanged = isAmbient
+        isAsleep = false
+        isAmbient = false
+        if (aodProgress == 0f && sleepProgress == 0f && !ambientChanged) return
+        aodProgress = 0f
+        sleepProgress = 0f
         if (Looper.myLooper() == Looper.getMainLooper()) dispatch() else mainHandler.post { dispatch() }
     }
 

@@ -21,6 +21,8 @@ local.properties
 *.jks
 *.keystore
 keystore.properties
+!release-key.jks
+!keystore.properties
 
 # Android Studio / IntelliJ
 *.iml

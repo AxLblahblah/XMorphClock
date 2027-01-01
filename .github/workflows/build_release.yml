@@ -61,15 +61,19 @@ jobs:
 
       - name: Write sign info
         id: sign
-        if: github.repository == 'Mahmud0808/XMorphClock'
         run: |
-          if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
+          if [ -n "${{ secrets.KEYSTORE }}" ]; then
             echo storePassword='${{ secrets.KEYSTORE_PASSWORD }}' >> keystore.properties
             echo keyAlias='${{ secrets.KEY_ALIAS }}' >> keystore.properties
             echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> keystore.properties
             echo storeFile='${{ github.workspace }}/key.jks' >> keystore.properties
             echo ${{ secrets.KEYSTORE }} | base64 --decode > ${{ github.workspace }}/key.jks
+          fi
+          if [ -f keystore.properties ] && [ -f "$(grep -oP '^storeFile=\K.*' keystore.properties)" ]; then
+            echo "Using the signing key in the repository"
             echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No signing key found, the APK will use the debug key"
           fi
 
       - name: Build Release APK

@@ -7,7 +7,6 @@ import com.drdisagree.xmorphclock.domain.model.FaceAlign
 import com.drdisagree.xmorphclock.domain.model.FaceLayer
 import com.drdisagree.xmorphclock.domain.model.FaceNode
 import com.drdisagree.xmorphclock.domain.model.FacePlacement
-import com.drdisagree.xmorphclock.domain.model.FaceSleepStyle
 import com.drdisagree.xmorphclock.domain.model.FaceTextEffect
 import com.drdisagree.xmorphclock.domain.model.LayerNode
 import com.drdisagree.xmorphclock.domain.model.NodeTransform
@@ -27,32 +26,20 @@ object FaceEditor {
         val layer = layer(face, id) ?: return 0f
         val node = node(face, scope != EditScope.SMALL, id)
         return when (key) {
-            StyleKey.WEIGHT -> when (scope) {
-                EditScope.AOD -> if (layer.sleepStyle.thin) layer.sleepWeight else node?.weight ?: layer.weight
-                else -> node?.weight ?: layer.weight
-            }.toFloat()
-
-            StyleKey.WIDTH -> when (scope) {
-                EditScope.AOD -> layer.sleepWidth ?: node?.width ?: layer.width
-                else -> node?.width ?: layer.width
-            }.toFloat()
-
-            StyleKey.HEIGHT -> when (scope) {
-                EditScope.AOD -> layer.sleepHeight ?: node?.height ?: layer.height
-                else -> node?.height ?: layer.height
-            }.toFloat()
-
-            StyleKey.TRACKING -> if (scope == EditScope.AOD) layer.tracking else node?.tracking ?: layer.tracking
-            StyleKey.LINE_HEIGHT -> if (scope == EditScope.AOD) layer.lineHeight else node?.lineHeight ?: layer.lineHeight
-            StyleKey.SIZE -> (node?.size ?: 0f) * if (scope == EditScope.AOD) layer.sleepScale ?: 1f else 1f
-            StyleKey.ROTATION -> if (scope == EditScope.AOD) layer.sleepRotation ?: node?.rotation ?: 0f else node?.rotation ?: 0f
+            StyleKey.WEIGHT -> (node?.weight ?: layer.weight).toFloat()
+            StyleKey.WIDTH -> (node?.width ?: layer.width).toFloat()
+            StyleKey.HEIGHT -> (node?.height ?: layer.height).toFloat()
+            StyleKey.TRACKING -> node?.tracking ?: layer.tracking
+            StyleKey.LINE_HEIGHT -> node?.lineHeight ?: layer.lineHeight
+            StyleKey.SIZE -> node?.size ?: 0f
+            StyleKey.ROTATION -> node?.rotation ?: 0f
             StyleKey.TILT_X -> node?.tiltX ?: 0f
             StyleKey.TILT_Y -> node?.tiltY ?: 0f
-            StyleKey.OPACITY -> if (scope == EditScope.AOD) layer.sleepOpacity ?: node?.alpha ?: 1f else node?.alpha ?: 1f
+            StyleKey.OPACITY -> node?.alpha ?: 1f
             StyleKey.EFFECT_TINT -> layer.effectTint ?: (readEffect(face, id, scope) ?: layer.effect).defaultTint
             StyleKey.OUTLINE_WIDTH -> layer.outlineWidth
-            StyleKey.STRETCH -> if (scope == EditScope.AOD) layer.sleepStretch ?: node?.stretch ?: 1f else node?.stretch ?: 1f
-            StyleKey.STRETCH_X -> if (scope == EditScope.AOD) layer.sleepStretchX ?: node?.stretchX ?: 1f else node?.stretchX ?: 1f
+            StyleKey.STRETCH -> node?.stretch ?: 1f
+            StyleKey.STRETCH_X -> node?.stretchX ?: 1f
         }
     }
 
@@ -61,34 +48,22 @@ object FaceEditor {
 
     fun readEffect(face: ClockFace, id: String, scope: EditScope): FaceTextEffect? {
         val layer = layer(face, id) ?: return null
-        return when (scope) {
-            EditScope.AOD -> layer.effect
-            else -> node(face, scope == EditScope.LARGE, id)?.effect ?: layer.effect
-        }
+        return node(face, scope == EditScope.LARGE, id)?.effect ?: layer.effect
     }
 
     fun writeEffect(face: ClockFace, ids: List<String>, scope: EditScope, effect: FaceTextEffect): ClockFace =
         ids.fold(face) { current, id ->
-            when (scope) {
-                EditScope.AOD -> updateBoth(updateLayer(current, id) { it.copy(effect = effect) }, id) { it.copy(effect = null) }
-                else -> updateNode(current, scope == EditScope.LARGE, id) { it.copy(effect = effect) }
-            }
+            updateNode(current, scope == EditScope.LARGE, id) { it.copy(effect = effect) }
         }
 
     fun readColor(face: ClockFace, id: String, scope: EditScope): String {
         val layer = layer(face, id) ?: return ""
-        return when (scope) {
-            EditScope.AOD -> layer.sleepColor ?: layer.color
-            else -> node(face, scope == EditScope.LARGE, id)?.color ?: layer.color
-        }
+        return node(face, scope == EditScope.LARGE, id)?.color ?: layer.color
     }
 
     fun writeColor(face: ClockFace, ids: List<String>, scope: EditScope, color: String): ClockFace =
         ids.fold(face) { current, id ->
-            when (scope) {
-                EditScope.AOD -> updateLayer(current, id) { it.copy(sleepColor = color) }
-                else -> updateNode(current, scope == EditScope.LARGE, id) { it.copy(color = color) }
-            }
+            updateNode(current, scope == EditScope.LARGE, id) { it.copy(color = color) }
         }
 
     fun updateLayers(face: ClockFace, ids: List<String>, transform: (FaceLayer) -> FaceLayer): ClockFace =
@@ -284,16 +259,13 @@ object FaceEditor {
             })
         }
         return when (scope) {
-            EditScope.AOD -> face.copy(large = apply(face.large), small = apply(face.small))
             EditScope.LARGE -> face.copy(large = apply(face.large))
             EditScope.SMALL -> face.copy(small = apply(face.small))
         }
     }
 
-    fun setSelfAlign(face: ClockFace, scope: EditScope, id: String, align: FaceAlign): ClockFace = when (scope) {
-        EditScope.AOD -> updateBoth(face, id) { it.copy(align = align) }
-        else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(align = align) }
-    }
+    fun setSelfAlign(face: ClockFace, scope: EditScope, id: String, align: FaceAlign): ClockFace =
+        updateNode(face, scope == EditScope.LARGE, id) { it.copy(align = align) }
 
     fun viewAlign(face: ClockFace, large: Boolean): FaceAlign = (if (large) face.large else face.small).placement.anchor
 
@@ -305,7 +277,6 @@ object FaceEditor {
         }
         fun apply(root: FaceNode): FaceNode = withPlacement(root, root.placement.copy(x = x, anchor = align))
         return when (scope) {
-            EditScope.AOD -> face.copy(large = apply(face.large), small = apply(face.small))
             EditScope.LARGE -> face.copy(large = apply(face.large))
             EditScope.SMALL -> face.copy(small = apply(face.small))
         }
@@ -314,71 +285,21 @@ object FaceEditor {
     private fun writeOne(face: ClockFace, id: String, scope: EditScope, key: StyleKey, value: Float): ClockFace {
         val int = value.toInt()
         return when (key) {
-            StyleKey.WEIGHT -> when (scope) {
-                EditScope.AOD -> updateLayer(face, id) { it.copy(sleepWeight = int, sleepStyle = it.sleepStyle.withThin()) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(weight = int) }
-            }
-
-            StyleKey.WIDTH -> when (scope) {
-                EditScope.AOD -> updateLayer(face, id) { it.copy(sleepWidth = int) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(width = int) }
-            }
-
-            StyleKey.HEIGHT -> when (scope) {
-                EditScope.AOD -> updateLayer(face, id) { it.copy(sleepHeight = int) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(height = int) }
-            }
-
-            StyleKey.TRACKING -> when (scope) {
-                EditScope.AOD -> updateBoth(updateLayer(face, id) { it.copy(tracking = value) }, id) { it.copy(tracking = null) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(tracking = value) }
-            }
-
-            StyleKey.LINE_HEIGHT -> when (scope) {
-                EditScope.AOD -> updateBoth(updateLayer(face, id) { it.copy(lineHeight = value) }, id) { it.copy(lineHeight = null) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(lineHeight = value) }
-            }
-
-            StyleKey.SIZE -> when (scope) {
-                EditScope.AOD -> {
-                    val current = node(face, true, id)?.size ?: return face
-                    val factor = if (current > 0f) (value / current).coerceIn(MIN_SLEEP_SCALE, MAX_SLEEP_SCALE) else 1f
-                    updateLayer(face, id) { it.copy(sleepScale = factor) }
-                }
-
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(size = value) }
-            }
-
-            StyleKey.ROTATION -> when (scope) {
-                EditScope.AOD -> updateLayer(face, id) { it.copy(sleepRotation = value) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(rotation = value) }
-            }
-
+            StyleKey.WEIGHT -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(weight = int) }
+            StyleKey.WIDTH -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(width = int) }
+            StyleKey.HEIGHT -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(height = int) }
+            StyleKey.TRACKING -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(tracking = value) }
+            StyleKey.LINE_HEIGHT -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(lineHeight = value) }
+            StyleKey.SIZE -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(size = value) }
+            StyleKey.ROTATION -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(rotation = value) }
             StyleKey.TILT_X -> updateNode(face, scope != EditScope.SMALL, id) { it.copy(tiltX = value) }
             StyleKey.TILT_Y -> updateNode(face, scope != EditScope.SMALL, id) { it.copy(tiltY = value) }
-
-            StyleKey.OPACITY -> when (scope) {
-                EditScope.AOD -> updateLayer(face, id) { it.copy(sleepOpacity = value) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(alpha = value) }
-            }
+            StyleKey.OPACITY -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(alpha = value) }
             StyleKey.EFFECT_TINT -> updateLayer(face, id) { it.copy(effectTint = value) }
             StyleKey.OUTLINE_WIDTH -> updateLayer(face, id) { it.copy(outlineWidth = value) }
-            StyleKey.STRETCH -> when (scope) {
-                EditScope.AOD -> updateLayer(face, id) { it.copy(sleepStretch = value) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(stretch = value) }
-            }
-
-            StyleKey.STRETCH_X -> when (scope) {
-                EditScope.AOD -> updateLayer(face, id) { it.copy(sleepStretchX = value) }
-                else -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(stretchX = value) }
-            }
+            StyleKey.STRETCH -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(stretch = value) }
+            StyleKey.STRETCH_X -> updateNode(face, scope == EditScope.LARGE, id) { it.copy(stretchX = value) }
         }
-    }
-
-    private fun FaceSleepStyle.withThin(): FaceSleepStyle = when (this) {
-        FaceSleepStyle.NONE, FaceSleepStyle.HIDE -> FaceSleepStyle.THIN
-        FaceSleepStyle.OUTLINE -> FaceSleepStyle.THIN_OUTLINE
-        else -> this
     }
 
     private fun updateLayer(face: ClockFace, id: String, transform: (FaceLayer) -> FaceLayer): ClockFace =
@@ -430,6 +351,4 @@ object FaceEditor {
     }
 }
 
-private const val MIN_SLEEP_SCALE = 0.2f
-private const val MAX_SLEEP_SCALE = 3f
 private const val GROUP_EDGE = 0.0225f

@@ -42,7 +42,6 @@ fun Modifier.glass(
             if (GlassSupport.full) {
                 vibrancy()
                 blur(blurRadius.toPx())
-                lens(refraction.toPx(), refraction.toPx() * 2f, depthEffect = true)
             }
         },
         highlight = { Highlight.Default.copy(alpha = RIM_ALPHA) },

@@ -5,6 +5,5 @@ import com.drdisagree.xmorphclock.R
 
 enum class PreviewMode(@param:StringRes val label: Int) {
     LARGE(R.string.preview_large),
-    SMALL(R.string.preview_small),
-    AOD(R.string.preview_aod)
+    SMALL(R.string.preview_small)
 }

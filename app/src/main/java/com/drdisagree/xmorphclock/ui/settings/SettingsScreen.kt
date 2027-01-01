@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -119,35 +120,19 @@ fun SettingsScreen(
             )
         }
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ToggleTile(
-                icon = R.drawable.ic_faces,
-                title = stringResource(R.string.setting_clock),
-                summary = stringResource(R.string.setting_clock_summary),
-                checked = state.clockEnabled,
-                onCheckedChange = viewModel::onClockEnabledChange,
-                modifier = Modifier.weight(1f)
-            )
-            ToggleTile(
-                icon = R.drawable.ic_shield,
-                title = stringResource(R.string.setting_burn_in),
-                summary = stringResource(R.string.setting_burn_in_summary),
-                checked = state.burnInProtection,
-                onCheckedChange = viewModel::onBurnInChange,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        ToggleTile(
+            icon = R.drawable.ic_faces,
+            title = stringResource(R.string.setting_clock),
+            summary = stringResource(R.string.setting_clock_summary),
+            checked = state.clockEnabled,
+            onCheckedChange = viewModel::onClockEnabledChange,
+            modifier = Modifier.fillMaxWidth()
+        )
         SwitchCard(
             title = stringResource(R.string.setting_dynamic_clock),
             summary = stringResource(R.string.setting_dynamic_clock_summary),
             checked = state.dynamicClock,
             onCheckedChange = viewModel::onDynamicClockChange
-        )
-        SwitchCard(
-            title = stringResource(R.string.setting_instant_reveal),
-            summary = stringResource(R.string.setting_instant_reveal_summary),
-            checked = state.instantReveal,
-            onCheckedChange = viewModel::onInstantRevealChange
         )
         LyricsCard(
             online = state.lyricsOnline,

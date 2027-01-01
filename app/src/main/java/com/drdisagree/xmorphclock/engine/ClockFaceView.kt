@@ -67,7 +67,6 @@ import com.drdisagree.xmorphclock.engine.render.Box
 import com.drdisagree.xmorphclock.engine.render.DataPhrases
 import com.drdisagree.xmorphclock.engine.render.FaceGlyphs
 import com.drdisagree.xmorphclock.engine.render.FaceValues
-import com.drdisagree.xmorphclock.engine.render.GlassRenderer
 import com.drdisagree.xmorphclock.engine.render.GroupTransform
 import com.drdisagree.xmorphclock.engine.render.IdleFade
 import com.drdisagree.xmorphclock.engine.render.LayerMetrics
@@ -76,7 +75,6 @@ import com.drdisagree.xmorphclock.engine.render.Leaf
 import com.drdisagree.xmorphclock.engine.render.MetricsKey
 import com.drdisagree.xmorphclock.engine.render.OutlineKey
 import com.drdisagree.xmorphclock.engine.render.RingKey
-import com.drdisagree.xmorphclock.engine.render.TextGlassRenderer
 import com.drdisagree.xmorphclock.engine.render.Placement
 import com.drdisagree.xmorphclock.engine.render.TextScripts
 import com.drdisagree.xmorphclock.engine.render.TextTokens
@@ -326,8 +324,6 @@ class ClockFaceView(
         strokeJoin = Paint.Join.ROUND
     }
     private val ringPaths = HashMap<RingKey, Path>()
-    private var glassRenderer: GlassRenderer? = null
-    private var textGlassRenderer: TextGlassRenderer? = null
     private val glassFilter = ColorMatrixColorFilter(ColorMatrix().apply {
         setScale(GLASS_BRIGHTNESS, GLASS_BRIGHTNESS, GLASS_BRIGHTNESS, 1f)
     })
@@ -1338,43 +1334,35 @@ class ClockFaceView(
 
     private fun drawGlassShape(canvas: Canvas, path: Path, key: String, color: Int, alpha: Float, tint: Float, text: Boolean) {
         val shader = backdropShader(true)
-        if (text && shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val renderer = textGlassRenderer ?: TextGlassRenderer().also { textGlassRenderer = it }
-            val ink = drawingInk
-            val pixels = drawMatrix.mapRadius(1f).takeIf { it > 0f } ?: 1f
-            val unit = resources.displayMetrics.density / pixels
-            renderer.draw(canvas, path, key, shader, alpha.roundToInt(), color, if (ink == null) tint * TEXT_GLASS_TINT else 0f, TEXT_GLASS_RIM * unit, TEXT_GLASS_REFRACTION * unit, TEXT_GLASS_BLUR * unit, 1f - backdropDim)
-            if (ink != null) {
-                inked(glassFill, color, (alpha * tint).roundToInt())
-                canvas.drawPath(path, glassFill)
-                uninked(glassFill)
-            }
-            return
-        }
-        if (shader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val renderer = glassRenderer ?: GlassRenderer().also { glassRenderer = it }
-            val ink = drawingInk
-            val pixels = drawMatrix.mapRadius(1f).takeIf { it > 0f } ?: 1f
-            val bevel = min(BASE_SIZE * GLASS_BEVEL, GLASS_MAX_EDGE * resources.displayMetrics.density / pixels)
-            renderer.draw(canvas, path, key, shader, alpha.roundToInt(), color, if (ink == null) tint else 0f, bevel)
-            if (ink != null) {
-                inked(glassFill, color, (alpha * tint).roundToInt())
-                canvas.drawPath(path, glassFill)
-                uninked(glassFill)
-            }
-            return
-        }
+        val ink = drawingInk
         if (shader != null) {
+            // Fake liquid glass: use the blurred wallpaper slice under the shape instead of a per-pixel refraction shader.
             glassFill.shader = shader
             glassFill.colorFilter = glassFilter
-            glassFill.alpha = alpha.roundToInt()
+            glassFill.alpha = (alpha.coerceIn(0f, 1f) * OPAQUE).roundToInt().coerceIn(0, OPAQUE.toInt())
             canvas.drawPath(path, glassFill)
             glassFill.colorFilter = null
             glassFill.shader = null
         }
-        inked(glassFill, color, (alpha * if (shader == null) NO_BACKDROP_TINT else tint).roundToInt())
+        val tintAmount = if (shader == null) NO_BACKDROP_TINT else tint
+        inked(glassFill, color, (alpha * tintAmount).roundToInt())
         canvas.drawPath(path, glassFill)
         uninked(glassFill)
+        drawGlassRim(canvas, path, alpha)
+    }
+
+    private fun drawGlassRim(canvas: Canvas, path: Path, alpha: Float) {
+        if (alpha <= 0f || path.isEmpty) return
+        path.computeBounds(cardRect, true)
+        if (cardRect.width() <= 0f || cardRect.height() <= 0f) return
+        val top = ColorUtils.setAlphaComponent(Color.WHITE, (GLASS_RIM_TOP * alpha * OPAQUE).roundToInt().coerceIn(0, OPAQUE.toInt()))
+        val bottom = ColorUtils.setAlphaComponent(Color.WHITE, (GLASS_RIM_BOTTOM * alpha * OPAQUE).roundToInt().coerceIn(0, OPAQUE.toInt()))
+        val pixels = drawMatrix.mapRadius(1f).takeIf { it > 0f } ?: 1f
+        rimPaint.style = Paint.Style.STROKE
+        rimPaint.strokeWidth = max(1f, GLASS_RIM_WIDTH * resources.displayMetrics.density / pixels)
+        rimPaint.shader = LinearGradient(cardRect.left, cardRect.top, cardRect.left + cardRect.width(), cardRect.top + cardRect.height(), top, bottom, Shader.TileMode.CLAMP)
+        canvas.drawPath(path, rimPaint)
+        rimPaint.shader = null
     }
 
     private fun inkOf(value: String?, widthRatio: Float, capRatio: Float, sleepColor: Int?): Shader? {
@@ -2686,12 +2674,9 @@ class ClockFaceView(
         private const val OVERLAP_ALPHA = 0.55f
         private const val BLEND_SATURATION = 1.8f
         private const val BLEND_BRIGHTNESS = 1.12f
-        private const val GLASS_BEVEL = 0.05f
-        private const val GLASS_MAX_EDGE = 3f
-        private const val TEXT_GLASS_TINT = 0.2f
-        private const val TEXT_GLASS_RIM = 1.2f
-        private const val TEXT_GLASS_REFRACTION = 10f
-        private const val TEXT_GLASS_BLUR = 1.5f
+        private const val GLASS_RIM_WIDTH = 1.2f
+        private const val GLASS_RIM_TOP = 0.34f
+        private const val GLASS_RIM_BOTTOM = 0.08f
         private const val GLASS_BRIGHTNESS = 1.15f
         private const val NO_BACKDROP_TINT = 0.4f
         private const val WAKE_STAGGER = 0.06f

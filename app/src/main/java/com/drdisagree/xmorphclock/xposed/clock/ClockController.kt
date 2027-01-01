@@ -54,37 +54,16 @@ object ClockController {
 
     private fun onPreDraw(view: ClockFaceView) {
         if (!view.isVisibleOnScreen()) return
-        isLarge()?.let { large ->
-            val target = if (large) 1f else 0f
-            if (ClockSignals.isAsleep) snapLarge(target) else animateLarge(target)
-        }
-        val stockBurnIn = (view.parent as? ClockSlot)?.stockBurnIn == true
-        val aod = if (ModulePrefs.isBurnInProtectionEnabled && !stockBurnIn) ClockSignals.aodProgress else 0f
-        val density = view.resources.displayMetrics.density
-        val range = if (aod > 0f) (view.aodStrokePx() * BURN_IN_STROKE_FACTOR).coerceIn(BURN_IN_DP * density, BURN_IN_MAX_DP * density) else 0f
-        val stepPx = BURN_IN_STEP_DP * density
-        var x = if (aod > 0f) BurnInOffset.x(range, stepPx) * aod else 0f
-        var y = if (aod > 0f) BurnInOffset.y(range, stepPx) * aod else 0f
-        if (aod > 0f && view.contentBounds(content)) {
-            val root = view.rootView
-            view.getLocationOnScreen(location)
-            val margin = EDGE_MARGIN_DP * density
-            val left = location[0] - view.translationX + content.left
-            val top = location[1] - view.translationY + content.top
-            val right = location[0] - view.translationX + content.right
-            val bottom = location[1] - view.translationY + content.bottom
-            x = x.coerceIn(-(left - margin).coerceAtLeast(0f), (root.width - margin - right).coerceAtLeast(0f))
-            y = y.coerceIn(-(top - margin).coerceAtLeast(0f), (root.height - margin - bottom).coerceAtLeast(0f))
-        }
-        if (view.translationX != x) view.translationX = x
-        if (view.translationY != y) view.translationY = y
+        isLarge()?.let { large -> snapLarge(if (large) 1f else 0f) }
+        if (view.translationX != 0f) view.translationX = 0f
+        if (view.translationY != 0f) view.translationY = 0f
     }
 
     private fun applyProgress(view: ClockFaceView) {
-        view.setAmbient(ClockSignals.isAmbient)
-        view.instantReveal = ModulePrefs.isInstantReveal
-        view.setAodProgress(ClockSignals.aodProgress)
-        view.setSleepProgress(ClockSignals.sleepProgress)
+        view.setAmbient(false)
+        view.instantReveal = true
+        view.setAodProgress(0f)
+        view.setSleepProgress(0f)
     }
 
     private fun snapLarge(target: Float) {

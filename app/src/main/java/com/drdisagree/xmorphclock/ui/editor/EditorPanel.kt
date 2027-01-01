@@ -184,16 +184,6 @@ fun EditorPanel(
 }
 
 @Composable
-private fun AodHiddenNote() {
-    Text(
-        stringResource(R.string.app_widget_aod_hidden),
-        style = MaterialTheme.typography.bodyMedium,
-        color = OnInkMuted,
-        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp)
-    )
-}
-
-@Composable
 private fun EmptyHint() {
     Column(
         Modifier
@@ -239,12 +229,8 @@ private fun ElementSettings(
             .padding(bottom = 16.dp)
     ) {
         PanelTitle(stringResource(R.string.panel_element), if (layer.isSymbolLayer && layer.type == FaceLayerType.TEXT) stringResource(R.string.element_icon) else layerLabel(layer))
-        if (layer.isAppWidget && state.scope == EditScope.AOD) {
-            AodHiddenNote()
-            return@Column
-        }
         val itemKey = viewModel.standaloneKey(layer.id)
-        if (!(layer.isImage && state.scope == EditScope.AOD)) {
+        run {
             val shown = itemKey?.let { viewModel.groupVisible(it, state.scope) } ?: viewModel.elementVisible(layer.id)
             val setShown: (Boolean) -> Unit = { visible ->
                 if (itemKey != null) viewModel.setGroupVisible(itemKey, state.scope, visible) else viewModel.setElementVisible(layer.id, visible)
@@ -256,39 +242,34 @@ private fun ElementSettings(
                 }
             }
         }
-        if (layer.type == FaceLayerType.TEXT && state.scope != EditScope.AOD) {
+        if (layer.type == FaceLayerType.TEXT) {
             if (layer.isSymbolLayer) IconSection(layer, viewModel, onPickIcon) else TextSection(layer, viewModel)
         }
-        if (layer.type == FaceLayerType.IMAGE && state.scope != EditScope.AOD) ImageSection(layer, viewModel)
-        if (layer.isAppWidget && state.scope != EditScope.AOD) AppWidgetSection(layer, viewModel)
-        if (layer.isSmartspace && state.scope != EditScope.AOD) SmartspaceSection()
-        if (layer.type == FaceLayerType.DATE && state.scope != EditScope.AOD) FormatSection(layer, viewModel)
-        if (layer.type == FaceLayerType.GAUGE && state.scope != EditScope.AOD) SourceSection(layer, viewModel)
-        if (state.scope != EditScope.AOD) IdleSection(listOf(layer), viewModel)
-        if (layer.type in HOURLY_TYPES && state.scope != EditScope.AOD) HourSlotSection(layer, viewModel)
-        if (isBluetoothLayer(layer) && state.scope != EditScope.AOD) BluetoothSlotSection(layer, viewModel)
-        if (layer.type == FaceLayerType.LYRIC_LINE && state.scope != EditScope.AOD) HighlightSection(layer, viewModel)
-        if (layer.type == FaceLayerType.TILE && state.scope != EditScope.AOD) TileSection(layer, viewModel)
-        if ((layer.type == FaceLayerType.CARD || layer.isImage) && state.scope != EditScope.AOD) {
+        if (layer.type == FaceLayerType.IMAGE) ImageSection(layer, viewModel)
+        if (layer.isAppWidget) AppWidgetSection(layer, viewModel)
+        if (layer.isSmartspace) SmartspaceSection()
+        if (layer.type == FaceLayerType.DATE) FormatSection(layer, viewModel)
+        if (layer.type == FaceLayerType.GAUGE) SourceSection(layer, viewModel)
+        IdleSection(listOf(layer), viewModel)
+        if (layer.type in HOURLY_TYPES) HourSlotSection(layer, viewModel)
+        if (isBluetoothLayer(layer)) BluetoothSlotSection(layer, viewModel)
+        if (layer.type == FaceLayerType.LYRIC_LINE) HighlightSection(layer, viewModel)
+        if (layer.type == FaceLayerType.TILE) TileSection(layer, viewModel)
+        if (layer.type == FaceLayerType.CARD || layer.isImage) {
             ShapeSection(layer, viewModel)
             AspectSection(layer, viewModel)
         }
         if (layer.type == FaceLayerType.SPACER) {
-            ClockSection(layer, viewModel.value(StyleKey.SIZE), viewModel, onPlayChange, state.scope == EditScope.AOD)
+            ClockSection(layer, viewModel.value(StyleKey.SIZE), viewModel, onPlayChange, false)
         } else {
-            if (state.scope == EditScope.AOD) {
-                if (layer.isImage) ImageAodSection(layer, viewModel) else if (!layer.isSmartspace) AodSection(layer, viewModel)
-            }
-            ClockSection(layer, viewModel.value(StyleKey.SIZE), viewModel, onPlayChange, state.scope == EditScope.AOD)
-            if (state.scope != EditScope.AOD) PositionSection(state, itemKey ?: layer.id, viewModel)
+            ClockSection(layer, viewModel.value(StyleKey.SIZE), viewModel, onPlayChange, false)
+            PositionSection(state, itemKey ?: layer.id, viewModel)
             if (!layer.isImage && !layer.isHosted) FontSection(state, layer, viewModel, onPickColor, onPickFont)
             LayoutSection(state, layer, viewModel)
         }
-        if (state.scope != EditScope.AOD) {
-            val depthFront = LocalDepth.current?.widgetsFront
-            val position = if (itemKey != null) viewModel.groupPosition(itemKey, depthFront) else viewModel.elementPosition(layer.id)
-            ElementActions(layer, itemKey, position, depthFront, viewModel)
-        }
+        val depthFront = LocalDepth.current?.widgetsFront
+        val position = if (itemKey != null) viewModel.groupPosition(itemKey, depthFront) else viewModel.elementPosition(layer.id)
+        ElementActions(layer, itemKey, position, depthFront, viewModel)
     }
 }
 
@@ -385,26 +366,6 @@ private fun AspectSection(layer: FaceLayer, viewModel: EditorViewModel) {
 }
 
 @Composable
-private fun ImageAodSection(layer: FaceLayer, viewModel: EditorViewModel) {
-    val opacity = layer.sleepOpacity ?: 1f
-    EditorBlock(stringResource(R.string.label_aod_visibility)) {
-        TileRow {
-            items(AodOpacities) { (label, value) ->
-                TextTile(stringResource(label), abs(opacity - value) < ASPECT_MATCH, {
-                    viewModel.updateLayer(layer.id, "sleepOpacity") { it.copy(sleepOpacity = value) }
-                })
-            }
-        }
-    }
-    EditorBlock(stringResource(R.string.label_aod_color)) {
-        TileRow {
-            item { TextTile(stringResource(R.string.aod_color_full), !layer.sleepMono, { viewModel.updateLayer(layer.id, "sleepMono") { it.copy(sleepMono = false) } }) }
-            item { TextTile(stringResource(R.string.aod_color_mono), layer.sleepMono, { viewModel.updateLayer(layer.id, "sleepMono") { it.copy(sleepMono = true) } }) }
-        }
-    }
-}
-
-@Composable
 private fun FormatSection(layer: FaceLayer, viewModel: EditorViewModel) {
     EditorBlock(stringResource(R.string.label_format)) {
         InputField(
@@ -472,9 +433,7 @@ private fun GroupSettings(state: EditorUiState, key: String, viewModel: EditorVi
     ) {
         PanelTitle(stringResource(R.string.panel_item), viewModel.groupName(key))
         val layers = viewModel.groupLayers(key)
-        if (state.scope != EditScope.AOD) {
-            layers.filter { it.type == FaceLayerType.TEXT && !it.isSymbolLayer }.forEach { TextSection(it, viewModel) }
-        }
+        layers.filter { it.type == FaceLayerType.TEXT && !it.isSymbolLayer }.forEach { TextSection(it, viewModel) }
         EditorBlock(stringResource(R.string.label_elements)) {
             TileRow {
                 items(layers, key = { it.id }) { layer ->
@@ -482,41 +441,37 @@ private fun GroupSettings(state: EditorUiState, key: String, viewModel: EditorVi
                 }
             }
         }
-        if (state.scope != EditScope.AOD) {
-            val scale = viewModel.groupScale(key)
-            EditorBlock(stringResource(R.string.label_size), "${(scale * 100).roundToInt()}%") {
-                RangeSlider(scale, GROUP_SCALE_RANGE, { viewModel.setGroupScale(key, it) })
-            }
-            PositionSection(state, key, viewModel)
-            val transform = viewModel.groupTransform(key)
-            EditorBlock(stringResource(R.string.label_rotation), "${transform.rotation.roundToInt()}°") {
-                RangeSlider(transform.rotation, GROUP_ROTATION_RANGE, { viewModel.setGroupTransform(key, transform.copy(rotation = it)) })
-            }
-            EditorBlock(stringResource(R.string.label_tilt_x), "${transform.tiltX.roundToInt()}°") {
-                RangeSlider(transform.tiltX, TILT_RANGE, { viewModel.setGroupTransform(key, transform.copy(tiltX = it)) })
-            }
-            EditorBlock(stringResource(R.string.label_tilt_y), "${transform.tiltY.roundToInt()}°") {
-                RangeSlider(transform.tiltY, TILT_RANGE, { viewModel.setGroupTransform(key, transform.copy(tiltY = it)) })
-            }
-            EditorBlock(stringResource(R.string.label_opacity), "${(transform.alpha * 100).roundToInt()}%") {
-                RangeSlider(transform.alpha, GROUP_OPACITY_RANGE, { viewModel.setGroupTransform(key, transform.copy(alpha = it)) })
-            }
+        val scale = viewModel.groupScale(key)
+        EditorBlock(stringResource(R.string.label_size), "${(scale * 100).roundToInt()}%") {
+            RangeSlider(scale, GROUP_SCALE_RANGE, { viewModel.setGroupScale(key, it) })
         }
-        val widgetsOnly = layers.isNotEmpty() && layers.all { it.isAppWidget }
-        if (state.scope == EditScope.AOD && widgetsOnly) AodHiddenNote()
+        PositionSection(state, key, viewModel)
+        val transform = viewModel.groupTransform(key)
+        EditorBlock(stringResource(R.string.label_rotation), "${transform.rotation.roundToInt()}°") {
+            RangeSlider(transform.rotation, GROUP_ROTATION_RANGE, { viewModel.setGroupTransform(key, transform.copy(rotation = it)) })
+        }
+        EditorBlock(stringResource(R.string.label_tilt_x), "${transform.tiltX.roundToInt()}°") {
+            RangeSlider(transform.tiltX, TILT_RANGE, { viewModel.setGroupTransform(key, transform.copy(tiltX = it)) })
+        }
+        EditorBlock(stringResource(R.string.label_tilt_y), "${transform.tiltY.roundToInt()}°") {
+            RangeSlider(transform.tiltY, TILT_RANGE, { viewModel.setGroupTransform(key, transform.copy(tiltY = it)) })
+        }
+        EditorBlock(stringResource(R.string.label_opacity), "${(transform.alpha * 100).roundToInt()}%") {
+            RangeSlider(transform.alpha, GROUP_OPACITY_RANGE, { viewModel.setGroupTransform(key, transform.copy(alpha = it)) })
+        }
         val shown = viewModel.groupVisible(key, state.scope)
-        if (!(state.scope == EditScope.AOD && widgetsOnly)) EditorBlock(stringResource(R.string.label_visibility)) {
+        EditorBlock(stringResource(R.string.label_visibility)) {
             TileRow {
                 item { TextTile(stringResource(R.string.visibility_visible), shown, { viewModel.setGroupVisible(key, state.scope, true) }) }
                 item { TextTile(stringResource(R.string.visibility_hidden), !shown, { viewModel.setGroupVisible(key, state.scope, false) }) }
             }
         }
-        if (state.scope != EditScope.AOD) IdleSection(layers, viewModel)
-        if (state.scope != EditScope.AOD) {
+        IdleSection(layers, viewModel)
+        run {
             val depthFront = LocalDepth.current?.widgetsFront
             viewModel.groupPosition(key, depthFront)?.let { position -> OrderBlock(position) { viewModel.moveGroup(key, it, depthFront) } }
         }
-        if (state.scope != EditScope.AOD && ItemGroups.itemId(key) != null) {
+        if (ItemGroups.itemId(key) != null) {
             val group = viewModel.isGroupItem(key)
             EditorBlock(stringResource(R.string.label_group)) {
                 TileRow {
@@ -526,7 +481,7 @@ private fun GroupSettings(state: EditorUiState, key: String, viewModel: EditorVi
             }
         }
         AnimatedVisibility(
-            visible = state.scope != EditScope.AOD && viewModel.groupChanged(key),
+            visible = viewModel.groupChanged(key),
             enter = fadeIn(tween(240)) + expandVertically(tween(320)),
             exit = fadeOut(tween(160)) + shrinkVertically(tween(280))
         ) {
@@ -627,19 +582,6 @@ private fun tileLabel(tile: FaceTile?): Int = when (tile) {
     FaceTile.MEDIA_PREVIOUS -> R.string.tile_media_previous
     FaceTile.MEDIA_NEXT -> R.string.tile_media_next
     null -> R.string.layer_tile
-}
-
-@Composable
-private fun AodSection(layer: FaceLayer, viewModel: EditorViewModel) {
-    EditorBlock(stringResource(R.string.label_aod_style)) {
-        TileRow {
-            items(FaceSleepStyle.entries.filter { it != FaceSleepStyle.HIDE }) { style ->
-                TextTile(stringResource(sleepStyleLabel(style)), layer.sleepStyle == style, {
-                    viewModel.updateLayers("sleepStyle") { it.copy(sleepStyle = style) }
-                })
-            }
-        }
-    }
 }
 
 @Composable
@@ -901,9 +843,8 @@ private fun FontSelector(font: String, name: String, onClick: () -> Unit) {
 @Composable
 private fun FontSection(state: EditorUiState, layer: FaceLayer, viewModel: EditorViewModel, onPickColor: (ColorTarget) -> Unit, onPickFont: () -> Unit) {
     val context = LocalContext.current
-    val aod = state.scope == EditScope.AOD
     val textual = !layer.isSymbolLayer && !layer.isShapeLayer
-    if (textual && !aod) EditorBlock(stringResource(R.string.section_font)) {
+    if (textual) EditorBlock(stringResource(R.string.section_font)) {
         val userFonts by viewModel.userFonts.collectAsStateWithLifecycle()
         val name = FontOptions.firstOrNull { it.family == layer.font }?.let { stringResource(it.label) }
             ?: userFonts.firstOrNull { it.family == layer.font }?.name
@@ -928,7 +869,7 @@ private fun FontSection(state: EditorUiState, layer: FaceLayer, viewModel: Edito
             RangeSlider(viewModel.value(StyleKey.HEIGHT), 560f..788f, { viewModel.setValue(StyleKey.HEIGHT, it) })
         }
     }
-    if (!aod) EditorBlock(stringResource(R.string.label_effect)) {
+    EditorBlock(stringResource(R.string.label_effect)) {
         val selectedEffect = viewModel.effect()
         TileRow {
             items(FaceTextEffect.entries.filter { it != FaceTextEffect.GLASS || GlassSupport.full }) { effect ->
@@ -938,7 +879,7 @@ private fun FontSection(state: EditorUiState, layer: FaceLayer, viewModel: Edito
             }
         }
     }
-    val tinted = !aod && viewModel.effect().let { it == FaceTextEffect.BLEND || it == FaceTextEffect.GLASS }
+    val tinted = viewModel.effect().let { it == FaceTextEffect.BLEND || it == FaceTextEffect.GLASS }
     AnimatedVisibility(
         visible = tinted,
         enter = fadeIn(tween(240)) + expandVertically(tween(320)),
@@ -949,7 +890,7 @@ private fun FontSection(state: EditorUiState, layer: FaceLayer, viewModel: Edito
         }
     }
     val currentColor = viewModel.color()
-    val stateful = layer.tile != null && !aod
+    val stateful = layer.tile != null
     EditorBlock(
         stringResource(R.string.section_color),
         trailing = if (stateful) {
@@ -971,28 +912,22 @@ private fun FontSection(state: EditorUiState, layer: FaceLayer, viewModel: Edito
             }
         }
     }
-    AnimatedVisibility(
-        visible = state.scope != EditScope.AOD,
-        enter = fadeIn(tween(240)) + expandVertically(tween(320)),
-        exit = fadeOut(tween(160)) + shrinkVertically(tween(280))
-    ) {
-        EditorBlock(stringResource(R.string.label_outline_style)) {
-            TileRow {
-                item {
-                    TextTile(stringResource(R.string.style_solid), !layer.outline, {
-                        viewModel.updateLayers("outline") { it.copy(outline = false) }
-                    })
-                }
-                item {
-                    TextTile(stringResource(R.string.style_outline), layer.outline, {
-                        viewModel.updateLayers("outline") { it.copy(outline = true) }
-                    })
-                }
+    EditorBlock(stringResource(R.string.label_outline_style)) {
+        TileRow {
+            item {
+                TextTile(stringResource(R.string.style_solid), !layer.outline, {
+                    viewModel.updateLayers("outline") { it.copy(outline = false) }
+                })
+            }
+            item {
+                TextTile(stringResource(R.string.style_outline), layer.outline, {
+                    viewModel.updateLayers("outline") { it.copy(outline = true) }
+                })
             }
         }
     }
     AnimatedVisibility(
-        visible = layer.outline || layer.sleepStyle.outline,
+        visible = layer.outline,
         enter = fadeIn(tween(240)) + expandVertically(tween(320)),
         exit = fadeOut(tween(160)) + shrinkVertically(tween(280))
     ) {
@@ -1000,7 +935,7 @@ private fun FontSection(state: EditorUiState, layer: FaceLayer, viewModel: Edito
             RangeSlider(viewModel.value(StyleKey.OUTLINE_WIDTH), 0.5f..6f, { viewModel.setValue(StyleKey.OUTLINE_WIDTH, it) })
         }
     }
-    if (!aod && !layer.isShapeLayer) {
+    if (!layer.isShapeLayer) {
         AnimatedVisibility(
             visible = !layer.outline,
             enter = fadeIn(tween(240)) + expandVertically(tween(320)),
@@ -1009,7 +944,7 @@ private fun FontSection(state: EditorUiState, layer: FaceLayer, viewModel: Edito
             Column { BorderSection(layer, viewModel) { onPickColor(ColorTarget.BORDER) } }
         }
     }
-    if (!aod && !layer.isShapeLayer) ShadowSection(layer, viewModel)
+    if (!layer.isShapeLayer) ShadowSection(layer, viewModel)
 }
 
 @Composable
@@ -1090,8 +1025,7 @@ private fun LayoutSection(state: EditorUiState, layer: FaceLayer, viewModel: Edi
     val face = state.face ?: return
     val id = state.primary ?: return
     val large = state.scope != EditScope.SMALL
-    val aod = state.scope == EditScope.AOD
-    if (!layer.isShapeLayer && !layer.isSymbolLayer && !layer.isTime && !aod) {
+    if (!layer.isShapeLayer && !layer.isSymbolLayer && !layer.isTime) {
         val limit = layer.maxEms ?: 0f
         EditorBlock(stringResource(R.string.label_max_width), if (limit <= 0f) stringResource(R.string.toggle_off) else "%.1f".format(limit)) {
             RangeSlider(limit, 0f..MAX_EMS, { value -> viewModel.updateLayers("maxEms") { it.copy(maxEms = value.takeIf { v -> v >= MIN_EMS }) } })
@@ -1108,7 +1042,7 @@ private fun LayoutSection(state: EditorUiState, layer: FaceLayer, viewModel: Edi
             RangeSlider(viewModel.value(StyleKey.STRETCH_X), STRETCH_RANGE, { viewModel.setValue(StyleKey.STRETCH_X, it) })
         }
     }
-    if (!layer.isSymbolLayer && !layer.isShapeLayer && !aod) {
+    if (!layer.isSymbolLayer && !layer.isShapeLayer) {
         EditorBlock(stringResource(R.string.label_tracking), sliderLabel(StyleKey.TRACKING, viewModel.value(StyleKey.TRACKING))) {
             RangeSlider(viewModel.value(StyleKey.TRACKING), -0.2f..0.4f, { viewModel.setValue(StyleKey.TRACKING, it) })
         }
@@ -1119,7 +1053,7 @@ private fun LayoutSection(state: EditorUiState, layer: FaceLayer, viewModel: Edi
     EditorBlock(stringResource(R.string.label_rotation), sliderLabel(StyleKey.ROTATION, viewModel.value(StyleKey.ROTATION))) {
         RangeSlider(viewModel.value(StyleKey.ROTATION), -45f..45f, { viewModel.setValue(StyleKey.ROTATION, it) })
     }
-    if (!aod) {
+    run {
         EditorBlock(stringResource(R.string.label_tilt_x), sliderLabel(StyleKey.TILT_X, viewModel.value(StyleKey.TILT_X))) {
             RangeSlider(viewModel.value(StyleKey.TILT_X), TILT_RANGE, { viewModel.setValue(StyleKey.TILT_X, it) })
         }
@@ -1132,7 +1066,7 @@ private fun LayoutSection(state: EditorUiState, layer: FaceLayer, viewModel: Edi
     }
     val card = layer.type == FaceLayerType.CARD
     val alignable = if (card) FaceEditor.contentAlign(face, large, id) != null else FaceEditor.canAlign(face, large, id)
-    if (!aod && alignable) {
+    if (alignable) {
         EditorBlock(stringResource(if (card) R.string.label_align_content else R.string.label_align)) {
             TileRow {
                 items(FaceAlign.entries) { align ->
@@ -1146,14 +1080,6 @@ private fun LayoutSection(state: EditorUiState, layer: FaceLayer, viewModel: Edi
     }
 }
 
-
-private fun sleepStyleLabel(style: FaceSleepStyle): Int = when (style) {
-    FaceSleepStyle.NONE -> R.string.style_normal
-    FaceSleepStyle.THIN -> R.string.style_thin
-    FaceSleepStyle.OUTLINE -> R.string.style_outline
-    FaceSleepStyle.THIN_OUTLINE -> R.string.style_thin_outline
-    FaceSleepStyle.HIDE -> R.string.style_hide
-}
 
 private fun effectLabel(effect: FaceTextEffect): Int = when (effect) {
     FaceTextEffect.SOLID -> R.string.effect_solid
@@ -1225,7 +1151,6 @@ private val GROUP_ROTATION_RANGE = -180f..180f
 private val GROUP_OPACITY_RANGE = 0.1f..1f
 
 private val AspectRatios = listOf("1:1" to 1f, "4:3" to 4f / 3f, "3:4" to 3f / 4f, "16:9" to 16f / 9f, "9:16" to 9f / 16f, "2:1" to 2f)
-private val AodOpacities = listOf(R.string.visibility_visible to 1f, R.string.aod_dim to 0.4f, R.string.visibility_hidden to 0f)
 private const val ASPECT_MATCH = 0.01f
 private val DIMENSION_RANGE = 0.01f..1.2f
 private const val MIN_ASPECT = 0.05f

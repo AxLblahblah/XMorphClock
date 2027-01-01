@@ -51,5 +51,4 @@ private const val DISABLED_ALPHA = 0.38f
 private fun scopeLabel(scope: EditScope): Int = when (scope) {
     EditScope.LARGE -> R.string.scope_large
     EditScope.SMALL -> R.string.scope_small
-    EditScope.AOD -> R.string.scope_aod
 }

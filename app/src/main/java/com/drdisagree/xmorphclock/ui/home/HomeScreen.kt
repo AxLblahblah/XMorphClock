@@ -633,25 +633,15 @@ fun HomeScreen(
 private fun HomePreview(state: HomeUiState, viewModel: HomeViewModel) {
     val geometry = LocalClockGeometry.current
     val spec = tween<Float>(durationMillis = 700, easing = Emphasized)
-    var aodLarge by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(state.previewMode) {
-        if (state.previewMode != PreviewMode.AOD) aodLarge = state.previewMode == PreviewMode.LARGE
-    }
-    val showLarge = if (state.previewMode == PreviewMode.AOD) aodLarge else state.previewMode == PreviewMode.LARGE
-    val itemState = when {
-        state.previewMode == PreviewMode.AOD && showLarge -> ItemState.AOD_LARGE
-        state.previewMode == PreviewMode.AOD -> ItemState.AOD_SMALL
-        showLarge -> ItemState.LARGE
-        else -> ItemState.SMALL
-    }
+    val showLarge = state.previewMode == PreviewMode.LARGE
+    val itemState = if (showLarge) ItemState.LARGE else ItemState.SMALL
     val large by animateFloatAsState(if (showLarge) 1f else 0f, spec, label = "large")
-    val sleep by animateFloatAsState(if (state.previewMode == PreviewMode.AOD) 1f else 0f, spec, label = "sleep")
     var extents by remember { mutableStateOf(emptyMap<String, RectF>()) }
     LockscreenPreview(
         face = state.preview,
         modifier = Modifier.fillMaxSize(),
         largeProgress = { large },
-        sleepProgress = { sleep },
+        sleepProgress = { 0f },
         onExtents = { extents = it },
         overlay = {
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -681,14 +671,13 @@ private fun HomePreview(state: HomeUiState, viewModel: HomeViewModel) {
 private fun EditPreview(state: EditorUiState, editor: EditorViewModel, playToken: Int, guides: Boolean) {
     val face = state.face ?: return
     val spec = tween<Float>(durationMillis = 700, easing = Emphasized)
-    val showLarge = if (state.scope == EditScope.AOD) state.aodLarge else state.scope == EditScope.LARGE
+    val showLarge = state.scope == EditScope.LARGE
     val large by animateFloatAsState(if (showLarge) 1f else 0f, spec, label = "large")
-    val aod by animateFloatAsState(if (state.scope == EditScope.AOD) 1f else 0f, spec, label = "aod")
     EditorCanvas(
         face = face,
         selectedId = state.selectedId,
         large = large,
-        sleep = aod,
+        sleep = 0f,
         playToken = playToken,
         onSelect = editor::select,
         onMove = editor::move,

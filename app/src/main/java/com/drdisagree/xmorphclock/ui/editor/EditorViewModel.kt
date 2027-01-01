@@ -116,11 +116,9 @@ class EditorViewModel(
     fun setEditingOn(on: Boolean) = state.update { it.copy(editingOn = on) }
 
     private fun onTarget(current: EditorUiState): Boolean =
-        current.editingOn && current.scope != EditScope.AOD && current.face?.let { face -> current.primary?.let { FaceEditor.layer(face, it) } }?.tile != null
+        current.editingOn && current.face?.let { face -> current.primary?.let { FaceEditor.layer(face, it) } }?.tile != null
 
-    fun setScope(scope: EditScope) = state.update {
-        if (scope == EditScope.AOD) it.copy(scope = scope) else it.copy(scope = scope, aodLarge = scope == EditScope.LARGE)
-    }
+    fun setScope(scope: EditScope) = state.update { it.copy(scope = scope) }
 
     fun value(key: StyleKey): Float {
         val current = state.value
@@ -160,7 +158,7 @@ class EditorViewModel(
 
     fun setDimensions(width: Float, height: Float) = edit("dimensions") { face, current ->
         val id = current.primary ?: return@edit face
-        if (current.scope == EditScope.AOD || !width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@edit face
+        if (!width.isFinite() || !height.isFinite() || width <= 0f || height <= 0f) return@edit face
         val aspect = (width / height).takeIf { it.isFinite() }?.coerceIn(MIN_ASPECT, MAX_ASPECT) ?: return@edit face
         val sized = FaceEditor.write(face, current.targets, current.scope, StyleKey.SIZE, width)
         FaceEditor.updateLayers(sized, listOf(id)) { it.copy(aspect = aspect) }
@@ -233,7 +231,6 @@ class EditorViewModel(
         return when (scope) {
             EditScope.LARGE -> FaceEditor.groupIn(face.large, belongs)
             EditScope.SMALL -> FaceEditor.groupIn(face.small, belongs)
-            EditScope.AOD -> FaceEditor.groupIn(face.aodLarge ?: face.large, belongs) || FaceEditor.groupIn(face.aodSmall ?: face.small, belongs)
         }
     }
 
@@ -245,7 +242,6 @@ class EditorViewModel(
         val states = when (scope) {
             EditScope.LARGE -> setOf(ItemState.LARGE)
             EditScope.SMALL -> setOf(ItemState.SMALL)
-            EditScope.AOD -> setOf(ItemState.AOD_LARGE, ItemState.AOD_SMALL)
         }
         val id = ItemGroups.itemId(key)
         val items = split.composition.items.map { item ->
@@ -331,7 +327,6 @@ class EditorViewModel(
     }
 
     private fun alignKey(id: String): String? = when {
-        state.value.scope == EditScope.AOD -> null
         ItemGroups.isGroup(id) && isGroupItem(id) -> null
         ItemGroups.isGroup(id) -> id
         else -> standaloneKey(id)
@@ -351,7 +346,7 @@ class EditorViewModel(
     }
 
     fun canRemoveTarget(id: String): Boolean =
-        state.value.scope != EditScope.AOD && (ItemGroups.isGroup(id) || canRemove(id) || standaloneKey(id) != null)
+        ItemGroups.isGroup(id) || canRemove(id) || standaloneKey(id) != null
 
     fun removeTarget(id: String) {
         when {
@@ -392,7 +387,6 @@ class EditorViewModel(
         return when (current.scope) {
             EditScope.LARGE -> (FaceEditor.node(face, true, id)?.alpha ?: 1f) > 0f
             EditScope.SMALL -> (FaceEditor.node(face, false, id)?.alpha ?: 1f) > 0f
-            EditScope.AOD -> FaceEditor.layer(face, id)?.let { (it.sleepOpacity ?: 1f) > 0f && it.sleepStyle != FaceSleepStyle.HIDE } ?: true
         }
     }
 
@@ -400,10 +394,6 @@ class EditorViewModel(
         when (current.scope) {
             EditScope.LARGE -> FaceEditor.setNodeAlpha(face, true, id, if (visible) 1f else 0f)
             EditScope.SMALL -> FaceEditor.setNodeAlpha(face, false, id, if (visible) 1f else 0f)
-            EditScope.AOD -> FaceEditor.updateLayers(face, listOf(id)) { layer ->
-                val style = if (visible && layer.sleepStyle == FaceSleepStyle.HIDE) FaceSleepStyle.THIN else layer.sleepStyle
-                layer.copy(sleepOpacity = if (visible) null else 0f, sleepStyle = style)
-            }
         }
     }
 
@@ -473,7 +463,7 @@ class EditorViewModel(
     }
 
     private fun shift(face: ClockFace, current: EditorUiState, id: String, dx: Float, dy: Float): ClockFace {
-        val large = if (current.scope == EditScope.AOD) current.aodLarge else current.scope == EditScope.LARGE
+        val large = current.scope == EditScope.LARGE
         return if (ItemGroups.isGroup(id)) {
             FaceEditor.moveGroup(face, { ItemGroups.belongs(id, it) }, large, dx, dy)
         } else {
@@ -529,7 +519,6 @@ class EditorViewModel(
     }
 
     private fun stretchLayer(face: ClockFace, current: EditorUiState, id: String): FaceLayer? {
-        if (current.scope == EditScope.AOD) return null
         val layer = if (ItemGroups.isGroup(id)) FaceBuilder.groupLayers(face, id).singleOrNull() else FaceEditor.layer(face, id)
         return layer?.takeIf { it.isHosted }
     }

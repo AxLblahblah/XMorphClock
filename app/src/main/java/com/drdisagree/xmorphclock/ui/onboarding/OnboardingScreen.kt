@@ -82,7 +82,7 @@ private const val UNLOCK_FRACTION = 0.18f
 @Composable
 fun OnboardingScreen(viewModel: OnboardingViewModel, onFinished: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var stage by rememberSaveable { mutableStateOf(OnboardingStage.ASLEEP) }
+    var stage by rememberSaveable { mutableStateOf(OnboardingStage.AWAKE) }
     val swipe = remember { Animatable(0f) }
 
     LaunchedEffect(stage) {
@@ -187,8 +187,8 @@ private fun OnboardingOverlay(
                         .heightIn(max = maxClockHeight)
                         .padding(horizontal = 8.dp, vertical = 24.dp),
                     largeProgress = large,
-                    sleepProgress = sleep,
-                    aodProgress = sleep
+                    sleepProgress = { 0f },
+                    aodProgress = { 0f }
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

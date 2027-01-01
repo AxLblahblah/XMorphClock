@@ -11,7 +11,6 @@ data class EditorUiState(
     val default: ClockFace? = null,
     val selectedId: String? = null,
     val scope: EditScope = EditScope.LARGE,
-    val aodLarge: Boolean = true,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val saving: Boolean = false,

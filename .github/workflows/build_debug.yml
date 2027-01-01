@@ -14,7 +14,6 @@ on:
 jobs:
   build:
     name: Build Dev APK
-    if: github.repository_owner == 'Mahmud0808'
     runs-on: ubuntu-latest
 
     steps:
@@ -32,9 +31,8 @@ jobs:
         run: chmod +x gradlew
 
       - name: Write sign info
-        if: github.repository == 'Mahmud0808/XMorphClock'
         run: |
-          if [ ! -z "${{ secrets.KEYSTORE }}" ]; then
+          if [ -n "${{ secrets.KEYSTORE }}" ]; then
             echo storePassword='${{ secrets.KEYSTORE_PASSWORD }}' >> keystore.properties
             echo keyAlias='${{ secrets.KEY_ALIAS }}' >> keystore.properties
             echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> keystore.properties

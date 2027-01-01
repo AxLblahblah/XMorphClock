@@ -154,7 +154,6 @@ internal fun GlassModeStack(
                         if (GlassSupport.full) {
                             vibrancy()
                             blur(8.dp.toPx())
-                            lens(lensSize.toPx(), lensSize.toPx())
                         }
                     },
                     layerBlock = {
@@ -179,10 +178,7 @@ internal fun GlassModeStack(
                             backdrop = if (active) combinedBackdrop else labelsBackdrop,
                             shape = { Capsule() },
                             effects = {
-                                if (GlassSupport.full) {
-                                    val progress = animation.pressProgress
-                                    lens(10.dp.toPx() * progress, 14.dp.toPx() * progress, chromaticAberration = true)
-                                }
+
                             },
                             highlight = { Highlight.Default.copy(alpha = animation.pressProgress) },
                             shadow = { Shadow(alpha = animation.pressProgress) },
@@ -234,7 +230,6 @@ internal fun GlassModeStack(
                                     val progress = animation.pressProgress
                                     vibrancy()
                                     blur(8.dp.toPx())
-                                    lens(lensSize.toPx() * progress, lensSize.toPx() * progress)
                                 }
                             },
                             highlight = { Highlight.Default.copy(alpha = animation.pressProgress) },
